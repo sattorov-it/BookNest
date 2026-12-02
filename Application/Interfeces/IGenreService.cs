@@ -1,5 +1,6 @@
 using Application.DTOs.Genres;
 using Application.Responses;
+using Domain.Filters;
 
 namespace Application.Interfeces;
 
@@ -9,6 +10,6 @@ public interface IGenreService
     Task<ApiResponse<bool>> UpdateGenreAsync(UpdateGenreDto dto);
     Task<ApiResponse<bool>> DeleteGenreAsync(int id);
     Task<ApiResponse<GetGenreDto>> GetGenreAsync(int id);
-    Task<ApiResponse<List<GetGenreDto>>> GetGenresAsync();
-    Task<ApiResponse<int>> GetGenresAmountAsync();
+    Task<PagedResponse<List<GetGenreDto>>> GetGenresAsync(GenreFilter? filter);
+    Task<ApiResponse<int>> GetGenresAmountAsync(GenreFilter filter);
 }

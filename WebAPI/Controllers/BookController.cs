@@ -1,10 +1,13 @@
 using Application.DTOs.Books;
 using Application.Interfaces;
 using Application.Responses;
+using Domain.Filters;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 
 namespace WebAPI.Controllers;
 
+[Authorize]
 [ApiController]
 [Route("api/[controller]")]
 public class BooksController(IBookService bookService) : ControllerBase
@@ -12,9 +15,9 @@ public class BooksController(IBookService bookService) : ControllerBase
     private IBookService service = bookService;
 
     [HttpGet]
-    public async Task<ApiResponse<List<GetBookDto>>> GetBooks()
+    public async Task<PagedResponse<List<GetBookDto>>> GetBooks([FromQuery] BookFilter filter)
     {
-        return await service.GetBooksAsync();
+        return await service.GetBooksAsync(filter);
     }
 
     [HttpGet("{id:int}")]
@@ -29,22 +32,22 @@ public class BooksController(IBookService bookService) : ControllerBase
         return await service.AddBookAsync(dto);
     }
 
-    [HttpDelete]
-    public async Task<ApiResponse<bool>> DeleteBook(int id)
-    {
-        return await service.DeleteBookAsync(id);
-    }
-
     [HttpPut]
     public async Task<ApiResponse<bool>> UpdateBook(UpdateBookDto dto)
     {
         return await service.UpdateBookAsync(dto);
     }
 
-    [HttpGet("amount")]
-    public async Task<ApiResponse<int>> GetBookAmount()
+    [HttpDelete]
+    public async Task<ApiResponse<bool>> DeleteBook(int id)
     {
-        return await service.GetBookAmountAsync();
+        return await service.DeleteBookAsync(id);
+    }
+
+    [HttpGet("amount")]
+    public async Task<ApiResponse<int>> GetBookAmount([FromQuery] BookFilter filter)
+    {
+        return await service.GetBookAmountAsync(filter);
     }
 
     [HttpGet("min-year-by-author/{authorId:int}")]

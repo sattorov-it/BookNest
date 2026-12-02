@@ -1,3 +1,4 @@
+using Domain.Filters;
 using Domain.Interfaces;
 using Domain.Models;
 using Infrastructure.Data;
@@ -44,13 +45,50 @@ public class GenreRepository(ApplicationDbContext appDbContext) : IGenreReposito
         return genre ?? new();
     }
 
-    public async Task<List<Genre>> GetGenresAsync()
+    public async Task<(List<Genre> Genres, int TotalRecords)> GetGenresAsync(GenreFilter filter)
     {
-        return await _context.Genres.ToListAsync();
+        var genres = _context.Genres.AsNoTracking().AsQueryable();
+
+        if (filter.HasBooks.HasValue)
+        {
+            genres = genres.Where(x => x.Books.Any() == filter.HasBooks.Value);
+        }
+
+        if (!string.IsNullOrWhiteSpace(filter.Name))
+        {
+            genres = genres.Where(x => x.Name.ToLower().Contains(filter.Name.ToLower()));
+        }
+
+        var totalRecords = await genres.CountAsync();
+        var offset = ((long)filter.Page - 1) * filter.PageSize;
+        if (offset > int.MaxValue)
+        {
+            return (new List<Genre>(), totalRecords);
+        }
+
+        var pageGenres = await genres
+            .OrderBy(x => x.Id)
+            .Skip((int)offset)
+            .Take(filter.PageSize)
+            .ToListAsync();
+
+        return (pageGenres, totalRecords);
     }
 
-    public async Task<int> GetGenresAmountAsync()
+    public async Task<int> GetGenresAmountAsync(GenreFilter filter)
     {
-        return await _context.Genres.CountAsync();
+        var genres = _context.Genres.AsNoTracking().AsQueryable();
+
+        if (filter.HasBooks.HasValue)
+        {
+            genres = genres.Where(x => x.Books.Any() == filter.HasBooks.Value);
+        }
+
+        if (!string.IsNullOrWhiteSpace(filter.Name))
+        {
+            genres = genres.Where(x => x.Name.ToLower().Contains(filter.Name.ToLower()));
+        }
+
+        return await genres.CountAsync();
     }
 }

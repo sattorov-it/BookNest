@@ -2,6 +2,7 @@ using System.Net;
 using Application.DTOs.Books;
 using Application.Interfaces;
 using Application.Responses;
+using Domain.Filters;
 using Domain.Interfaces;
 using Domain.Models;
 
@@ -25,6 +26,23 @@ public class BookService(IBookRepository bookRepository) : IBookService
         return res == true
         ? new ApiResponse<bool>(HttpStatusCode.OK, "Added!", res)
         : new ApiResponse<bool>(HttpStatusCode.InternalServerError, "Not added.", res);
+    }
+
+    public async Task<ApiResponse<bool>> UpdateBookAsync(UpdateBookDto dto)
+    {
+        var book = new Book()
+        {
+            Id = dto.Id,
+            Title = dto.Title,
+            PublishedYear = dto.PublishedYear,
+            TotalCopies = dto.TotalCopies,
+            AuthorId = dto.AuthorId,
+            GenreId = dto.GenreId
+        };
+        var res = await repository.UpdateBookAsync(book);
+        return res == true
+        ? new ApiResponse<bool>(HttpStatusCode.OK, "Updated!", res)
+        : new ApiResponse<bool>(HttpStatusCode.InternalServerError, "Not updated.", res);
     }
 
     public async Task<ApiResponse<bool>> DeleteBookAsync(int id)
@@ -51,9 +69,13 @@ public class BookService(IBookRepository bookRepository) : IBookService
         : new ApiResponse<GetBookDto>(HttpStatusCode.NotFound, "No book with given id.");
     }
 
-    public async Task<ApiResponse<List<GetBookDto>>> GetBooksAsync()
+    public async Task<PagedResponse<List<GetBookDto>>> GetBooksAsync(BookFilter? filter)
     {
-        var books = await repository.GetBooksAsync();
+        filter ??= new BookFilter();
+        filter.Page = Math.Max(1, filter.Page);
+        filter.PageSize = Math.Clamp(filter.PageSize, 1, 100);
+
+        var (books, totalRecords) = await repository.GetBooksAsync(filter);
         var res = books.Select(v => new GetBookDto()
         {
             Id = v.Id,
@@ -63,29 +85,20 @@ public class BookService(IBookRepository bookRepository) : IBookService
             AuthorId = v.AuthorId,
             GenreId = v.GenreId
         }).ToList();
-        return new ApiResponse<List<GetBookDto>>(HttpStatusCode.OK, "List of books.", res);
-    }
-
-    public async Task<ApiResponse<bool>> UpdateBookAsync(UpdateBookDto dto)
-    {
-        var book = new Book()
+        var totalPages = (int)Math.Ceiling(totalRecords / (double)filter.PageSize);
+        return new PagedResponse<List<GetBookDto>>()
         {
-            Id = dto.Id,
-            Title = dto.Title,
-            PublishedYear = dto.PublishedYear,
-            TotalCopies = dto.TotalCopies,
-            AuthorId = dto.AuthorId,
-            GenreId = dto.GenreId
+            Data = res,
+            Page = filter.Page,
+            PageSize = filter.PageSize,
+            TotalRecords = totalRecords,
+            TotalPages = totalPages
         };
-        var res = await repository.UpdateBookAsync(book);
-        return res == true
-        ? new ApiResponse<bool>(HttpStatusCode.OK, "Updated!", res)
-        : new ApiResponse<bool>(HttpStatusCode.InternalServerError, "Not updated.", res);
     }
 
-    public async Task<ApiResponse<int>> GetBookAmountAsync()
+    public async Task<ApiResponse<int>> GetBookAmountAsync(BookFilter filter)
     {
-        var res = await repository.GetBookAmountAsync();
+        var res = await repository.GetBookAmountAsync(filter);
         return new ApiResponse<int>(HttpStatusCode.OK, "Amount of books.", res);
     }
 

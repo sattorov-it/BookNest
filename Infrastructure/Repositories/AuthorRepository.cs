@@ -1,3 +1,4 @@
+using Domain.Filters;
 using Domain.Interfaces;
 using Domain.Models;
 using Infrastructure.Data;
@@ -46,13 +47,50 @@ public class AuthorRepository(ApplicationDbContext appDbContext) : IAuthorReposi
         return author ?? new();
     }
 
-    public async Task<List<Author>> GetAuthorsAsync()
+    public async Task<(List<Author> Authors, int TotalRecords)> GetAuthorsAsync(AuthorFilter filter)
     {
-        return await _context.Authors.ToListAsync();
+        var authors = _context.Authors.AsNoTracking().AsQueryable();
+
+        if (!string.IsNullOrWhiteSpace(filter.Fullname))
+        {
+            authors = authors.Where(x => x.Fullname.ToLower().Contains(filter.Fullname.ToLower()));
+        }
+
+        if (!string.IsNullOrWhiteSpace(filter.Country))
+        {
+            authors = authors.Where(x => x.Country.ToLower().Contains(filter.Country.ToLower()));
+        }
+
+        var totalRecords = await authors.CountAsync();
+        var offset = ((long)filter.Page - 1) * filter.PageSize;
+        if (offset > int.MaxValue)
+        {
+            return (new List<Author>(), totalRecords);
+        }
+
+        var pageAuthors = await authors
+            .OrderBy(x => x.Id)
+            .Skip((int)offset)
+            .Take(filter.PageSize)
+            .ToListAsync();
+
+        return (pageAuthors, totalRecords);
     }
 
-    public async Task<int> GetAuthorsAmountAsync()
+    public async Task<int> GetAuthorsAmountAsync(AuthorFilter filter)
     {
-        return await _context.Authors.CountAsync();
+        var authors = _context.Authors.AsNoTracking().AsQueryable();
+
+        if (!string.IsNullOrWhiteSpace(filter.Fullname))
+        {
+            authors = authors.Where(x => x.Fullname.ToLower().Contains(filter.Fullname.ToLower()));
+        }
+
+        if (!string.IsNullOrWhiteSpace(filter.Country))
+        {
+            authors = authors.Where(x => x.Country.ToLower().Contains(filter.Country.ToLower()));
+        }
+
+        return await authors.CountAsync();
     }
 }

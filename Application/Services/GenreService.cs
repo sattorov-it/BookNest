@@ -2,6 +2,7 @@ using System.Net;
 using Application.DTOs.Genres;
 using Application.Interfeces;
 using Application.Responses;
+using Domain.Filters;
 using Domain.Interfaces;
 using Domain.Models;
 
@@ -56,20 +57,32 @@ public class GenreService(IGenreRepository genreRepository) : IGenreService
         : new ApiResponse<GetGenreDto>(HttpStatusCode.NotFound, "No genre with given id.");
     }
 
-    public async Task<ApiResponse<List<GetGenreDto>>> GetGenresAsync()
+    public async Task<PagedResponse<List<GetGenreDto>>> GetGenresAsync(GenreFilter? filter)
     {
-        var genres = await repository.GetGenresAsync();
+        filter ??= new GenreFilter();
+        filter.Page = Math.Max(1, filter.Page);
+        filter.PageSize = Math.Clamp(filter.PageSize, 1, 100);
+
+        var (genres, totalRecords) = await repository.GetGenresAsync(filter);
         var res = genres.Select(v => new GetGenreDto()
         {
             Id = v.Id,
             Name = v.Name
         }).ToList();
-        return new ApiResponse<List<GetGenreDto>>(HttpStatusCode.OK, "List of genres.", res);
+        var totalPages = (int)Math.Ceiling(totalRecords / (double)filter.PageSize);
+        return new PagedResponse<List<GetGenreDto>>()
+        {
+            Data = res,
+            Page = filter.Page,
+            PageSize = filter.PageSize,
+            TotalRecords = totalRecords,
+            TotalPages = totalPages
+        };
     }
 
-    public async Task<ApiResponse<int>> GetGenresAmountAsync()
+    public async Task<ApiResponse<int>> GetGenresAmountAsync(GenreFilter filter)
     {
-        var res = await repository.GetGenresAmountAsync();
+        var res = await repository.GetGenresAmountAsync(filter);
         return new ApiResponse<int>(HttpStatusCode.OK, "Amount of genres.", res);
     }
 }

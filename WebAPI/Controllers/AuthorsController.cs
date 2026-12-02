@@ -1,10 +1,13 @@
 using Application.DTOs.Authors;
 using Application.Interfaces;
 using Application.Responses;
+using Domain.Filters;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 
 namespace WebAPI.Controllers;
 
+[Authorize]
 [ApiController]
 [Route("api/[controller]")]
 public class AuthorsController(IAuthorService authorService) : ControllerBase
@@ -12,9 +15,9 @@ public class AuthorsController(IAuthorService authorService) : ControllerBase
     private IAuthorService service = authorService;
 
     [HttpGet]
-    public async Task<ApiResponse<List<GetAuthorDto>>> GetAuthors()
+    public async Task<PagedResponse<List<GetAuthorDto>>> GetAuthors([FromQuery] AuthorFilter filter)
     {
-        return await service.GetAuthorsAsync();
+        return await service.GetAuthorsAsync(filter);
     }
 
     [HttpGet("{id:int}")]
@@ -42,8 +45,8 @@ public class AuthorsController(IAuthorService authorService) : ControllerBase
     }
 
     [HttpGet("amount")]
-    public async Task<ApiResponse<int>> GetAuthorsAmount()
+    public async Task<ApiResponse<int>> GetAuthorsAmount([FromQuery] AuthorFilter filter)
     {
-        return await service.GetAuthorsAmountAsync();
+        return await service.GetAuthorsAmountAsync(filter);
     }
 }

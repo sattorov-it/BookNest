@@ -2,6 +2,7 @@ using System.Net;
 using Application.DTOs.Authors;
 using Application.Interfaces;
 using Application.Responses;
+using Domain.Filters;
 using Domain.Interfaces;
 using Domain.Models;
 
@@ -62,9 +63,13 @@ public class AuthorService(IAuthorRepository authorRepository) : IAuthorService
         : new ApiResponse<GetAuthorDto>(HttpStatusCode.NotFound, "No author with given id.");
     }
 
-    public async Task<ApiResponse<List<GetAuthorDto>>> GetAuthorsAsync()
+    public async Task<PagedResponse<List<GetAuthorDto>>> GetAuthorsAsync(AuthorFilter? filter)
     {
-        var authors = await repository.GetAuthorsAsync();
+        filter ??= new AuthorFilter();
+        filter.Page = Math.Max(1, filter.Page);
+        filter.PageSize = Math.Clamp(filter.PageSize, 1, 100);
+
+        var (authors, totalRecords) = await repository.GetAuthorsAsync(filter);
         var res = authors.Select(v => new GetAuthorDto()
         {
             Id = v.Id,
@@ -72,12 +77,20 @@ public class AuthorService(IAuthorRepository authorRepository) : IAuthorService
             Country = v.Country,
             BirthYear = v.BirthYear
         }).ToList();
-        return new ApiResponse<List<GetAuthorDto>>(HttpStatusCode.OK, "List of authors.", res);
+        var totalPages = (int)Math.Ceiling(totalRecords / (double)filter.PageSize);
+        return new PagedResponse<List<GetAuthorDto>>()
+        {
+            Data = res,
+            Page = filter.Page,
+            PageSize = filter.PageSize,
+            TotalRecords = totalRecords,
+            TotalPages = totalPages
+        };
     }
 
-    public async Task<ApiResponse<int>> GetAuthorsAmountAsync()
+    public async Task<ApiResponse<int>> GetAuthorsAmountAsync(AuthorFilter filter)
     {
-        var res = await repository.GetAuthorsAmountAsync();
+        var res = await repository.GetAuthorsAmountAsync(filter);
         return new ApiResponse<int>(HttpStatusCode.OK, "Amount of authors.", res);
     }
 }

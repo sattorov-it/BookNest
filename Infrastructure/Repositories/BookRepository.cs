@@ -1,3 +1,4 @@
+using Domain.Filters;
 using Domain.Interfaces;
 using Domain.Models;
 using Infrastructure.Data;
@@ -35,6 +36,8 @@ public class BookRepository(ApplicationDbContext appDbContext) : IBookRepository
             b.Title = book.Title;
             b.PublishedYear = book.PublishedYear;
             b.TotalCopies = book.TotalCopies;
+            b.AuthorId = book.AuthorId;
+            b.GenreId = book.GenreId;
         }
         var res = await _context.SaveChangesAsync();
         return res > 0;
@@ -46,14 +49,81 @@ public class BookRepository(ApplicationDbContext appDbContext) : IBookRepository
         return book ?? new();
     }
 
-    public async Task<List<Book>> GetBooksAsync()
+    public async Task<(List<Book> Books, int TotalRecords)> GetBooksAsync(BookFilter filter)
     {
-        return await _context.Books.ToListAsync();
+        var books = _context.Books.AsNoTracking().AsQueryable();
+
+        if (!string.IsNullOrWhiteSpace(filter.Title))
+        {
+            books = books.Where(x => x.Title.ToLower().Contains(filter.Title.ToLower()));
+        }
+
+        if (filter.AuthorId.HasValue)
+        {
+            books = books.Where(x => x.AuthorId == filter.AuthorId);
+        }
+
+        if (filter.GenreId.HasValue)
+        {
+            books = books.Where(x => x.GenreId == filter.GenreId);
+        }
+
+        if (filter.MinYear.HasValue)
+        {
+            books = books.Where(x => x.PublishedYear >= filter.MinYear.Value);
+        }
+
+        if (filter.MaxYear.HasValue)
+        {
+            books = books.Where(x => x.PublishedYear <= filter.MaxYear.Value);
+        }
+
+        var totalRecords = await books.CountAsync();
+        var offset = ((long)filter.Page - 1) * filter.PageSize;
+        if (offset > int.MaxValue)
+        {
+            return (new List<Book>(), totalRecords);
+        }
+
+        var pageBooks = await books
+            .OrderBy(x => x.Id)
+            .Skip((int)offset)
+            .Take(filter.PageSize)
+            .ToListAsync();
+
+        return (pageBooks, totalRecords);
     }
 
-    public async Task<int> GetBookAmountAsync()
+    public async Task<int> GetBookAmountAsync(BookFilter filter)
     {
-        return await _context.Books.CountAsync();
+        var books = _context.Books.AsNoTracking().AsQueryable();
+
+        if (!string.IsNullOrWhiteSpace(filter.Title))
+        {
+            books = books.Where(x => x.Title.ToLower().Contains(filter.Title.ToLower()));
+        }
+
+        if (filter.AuthorId.HasValue)
+        {
+            books = books.Where(x => x.AuthorId == filter.AuthorId);
+        }
+
+        if (filter.GenreId.HasValue)
+        {
+            books = books.Where(x => x.GenreId == filter.GenreId);
+        }
+
+        if (filter.MinYear.HasValue)
+        {
+            books = books.Where(x => x.PublishedYear >= filter.MinYear.Value);
+        }
+
+        if (filter.MaxYear.HasValue)
+        {
+            books = books.Where(x => x.PublishedYear <= filter.MaxYear.Value);
+        }
+
+        return await books.CountAsync();
     }
 
     public async Task<int> GetMinPublishedYearByAuthorAsync(int authorId)
